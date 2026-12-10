@@ -6,11 +6,13 @@ import java.util.Map;
 
 public class AuthService {
 
+    // Stores username as key and User object as value
     private HashMap<String, User> users;
 
     private int reporterCount;
     private int investigatorCount;
 
+    // Constructor
     public AuthService() {
 
         users = new HashMap<>();
@@ -18,6 +20,7 @@ public class AuthService {
         reporterCount = 0;
         investigatorCount = 0;
 
+        // Creating default admin account
         User admin = new Admin(
                 "A101",
                 "admin",
@@ -28,6 +31,7 @@ public class AuthService {
         users.put("admin", admin);
     }
 
+    // Register a new Reporter
     public boolean registerReporter(String username,
                                     String password,
                                     String fullName) {
@@ -58,6 +62,7 @@ public class AuthService {
         return true;
     }
 
+    // Register a new Investigator
     public boolean registerInvestigator(String username,
                                         String password,
                                         String fullName,
@@ -92,6 +97,7 @@ public class AuthService {
         return true;
     }
 
+    // Login
     public User login(String username, String password) {
 
         if (username == null || password == null) {
@@ -111,6 +117,7 @@ public class AuthService {
         return null;
     }
 
+    // Display registered users (useful for admin testing)
     public void displayUsers() {
 
         System.out.println("\n===== REGISTERED USERS =====");
@@ -128,10 +135,33 @@ public class AuthService {
         }
     }
 
+    // Change the password of a logged in user
+    public boolean changePassword(User user, String oldPassword,
+                                  String newPassword) {
+
+        if (user == null || oldPassword == null || newPassword == null) {
+            return false;
+        }
+
+        if (!user.getPassword().equals(oldPassword)) {
+            return false;
+        }
+
+        if (newPassword.length() < 8 || newPassword.equals(oldPassword)) {
+            return false;
+        }
+
+        user.setPassword(newPassword);
+
+        return true;
+    }
+
+    // Find a user using username
 public User getUserByUsername(String username) {
     return users.get(username);
 }
 
+// Display only registered investigators
 public void displayInvestigators() {
 
     boolean found = false;
