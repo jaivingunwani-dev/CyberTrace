@@ -22,6 +22,10 @@ public class Admin extends User {
         System.out.println("4. Manage Suspects");
         System.out.println("5. Manage Evidence");
         System.out.println("6. Reports and Analytics");
-        System.out.println("7. Logout");
+        System.out.println("7. Manage Tasks");
+        System.out.println("8. Manage Witnesses");
+        System.out.println("9. Notifications");
+        System.out.println("10. Change Password");
+        System.out.println("11. Logout");
     }
 }
