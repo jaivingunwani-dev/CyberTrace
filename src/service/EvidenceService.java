@@ -1,6 +1,10 @@
 package service;
 
+import db.EvidenceDAO;
 import model.*;
+import util.IdHelper;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
 
 public class EvidenceService {
@@ -11,6 +15,7 @@ public class EvidenceService {
     private AccessControlService accessService;
     private CaseService caseService;
     private TimelineService timelineService;
+    private EvidenceDAO evidenceDao;
 
     // Constructor
     public EvidenceService(CaseService caseService,
@@ -22,6 +27,37 @@ public class EvidenceService {
         accessService = new AccessControlService();
         this.caseService = caseService;
         this.timelineService = timelineService;
+    }
+
+    // Connects the service to MySQL: loads the evidence saved earlier into the
+    // HashMap and continues the evidence IDs after the highest saved one.
+    public void useDatabase(EvidenceDAO dao) throws SQLException {
+
+        ArrayList<Evidence> saved = dao.findAll();
+        int highest = 100;
+
+        for (Evidence e : saved) {
+            evidenceList.put(e.getEvidenceId(), e);
+            highest = Math.max(highest, IdHelper.numberOf(e.getEvidenceId()));
+        }
+
+        evidenceCount = highest;
+        evidenceDao = dao;
+    }
+
+    // HashMap is already updated, this copies the evidence into MySQL
+    private void saveToDatabase(Evidence e) {
+
+        if (evidenceDao == null) {
+            return;
+        }
+
+        try {
+            evidenceDao.save(e);
+        } catch (SQLException ex) {
+            System.out.println("Warning: could not save evidence "
+                    + e.getEvidenceId() + " to the database: " + ex.getMessage());
+        }
     }
 
     // Add digital evidence to a case
@@ -63,6 +99,7 @@ public class EvidenceService {
         );
 
         evidenceList.put(evidenceId, evidence);
+        saveToDatabase(evidence);
 
         timelineService.addEntry(
                 caseId,
@@ -117,6 +154,16 @@ public class EvidenceService {
         if (!found) {
             System.out.println("No evidence found for this case.");
         }
+    }
+
+    // Used by ChainOfCustodyService
+    public Evidence getEvidenceById(String evidenceId) {
+        return evidenceList.get(evidenceId);
+    }
+
+    // Used by ExportService
+    public ArrayList<Evidence> getAllEvidence() {
+        return new ArrayList<>(evidenceList.values());
     }
 
     // Used by ReportService

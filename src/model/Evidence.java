@@ -1,6 +1,6 @@
 package model;
 
-public class Evidence {
+public class Evidence implements Exportable {
 
     private String evidenceId;
     private String caseId;
@@ -36,6 +36,16 @@ public class Evidence {
 
     public String getAddedBy() {
         return addedBy;
+    }
+
+    @Override
+    public String toCsvLine() {
+
+        return Exportable.clean(evidenceId) + ","
+                + Exportable.clean(caseId) + ","
+                + Exportable.clean(evidenceType) + ","
+                + Exportable.clean(description) + ","
+                + Exportable.clean(addedBy);
     }
 
     public void displayEvidence() {
