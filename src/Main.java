@@ -7,6 +7,26 @@ import service.AccessControlService;
 import service.EvidenceService;
 import service.TimelineService;
 import service.ReportService;
+import service.NotificationService;
+import service.AuditService;
+import service.CaseNoteService;
+import service.WitnessService;
+import service.TaskService;
+import service.ChainOfCustodyService;
+import service.SearchService;
+import service.FeedbackService;
+import service.AnalyticsService;
+import service.ExportService;
+import menu.AdminMenu;
+import menu.CommonMenu;
+import menu.InvestigatorMenu;
+import menu.ReporterMenu;
+import util.InputHelper;
+import db.DatabaseConnection;
+import db.CaseDAO;
+import db.SuspectDAO;
+import db.EvidenceDAO;
+import java.sql.SQLException;
 import java.util.Scanner;
 
 public class Main {
@@ -27,6 +47,52 @@ public class Main {
                 caseService, suspectService,
                 evidenceService, timelineService);
 
+        // ---------- Phase 2 services ----------
+        NotificationService notificationService = new NotificationService();
+        caseService.setNotificationService(notificationService);
+
+        AuditService auditService = new AuditService();
+
+        CaseNoteService noteService = new CaseNoteService(
+                caseService, timelineService);
+        WitnessService witnessService = new WitnessService(
+                caseService, timelineService);
+        TaskService taskService = new TaskService(
+                caseService, timelineService, notificationService);
+        ChainOfCustodyService custodyService = new ChainOfCustodyService(
+                authService, caseService, evidenceService, timelineService);
+        SearchService searchService = new SearchService(caseService);
+        FeedbackService feedbackService = new FeedbackService(caseService);
+        AnalyticsService analyticsService = new AnalyticsService(
+                caseService, taskService, feedbackService, auditService);
+        ExportService exportService = new ExportService(
+                caseService, suspectService, evidenceService);
+
+        // ---------- MySQL (JDBC) ----------
+        // Creates the database and tables only if they do not exist, then
+        // loads the saved data back into the services' HashMaps.
+        if (DatabaseConnection.initialize()) {
+
+            try {
+                CaseDAO caseDAO = new CaseDAO();
+                SuspectDAO suspectDAO = new SuspectDAO();
+                EvidenceDAO evidenceDAO = new EvidenceDAO();
+
+                caseService.useDatabase(caseDAO);
+                suspectService.useDatabase(suspectDAO);
+                evidenceService.useDatabase(evidenceDAO);
+                exportService.useDatabase(caseDAO, suspectDAO, evidenceDAO);
+
+                System.out.println("Connected to MySQL. Loaded "
+                        + caseService.getTotalCases() + " case(s), "
+                        + suspectService.getTotalSuspects() + " suspect(s), "
+                        + evidenceService.getTotalEvidence() + " evidence item(s).");
+
+            } catch (SQLException e) {
+                System.out.println("Could not load saved data: " + e.getMessage());
+            }
+        }
+
         while (true) {
 
             System.out.println("\n======================================");
@@ -39,7 +105,7 @@ public class Main {
             System.out.println("3. Exit");
 
             System.out.print("\nEnter your choice: ");
-            int choice = Integer.parseInt(sc.nextLine());
+            int choice = InputHelper.readInt(sc);
 
             switch (choice) {
 
@@ -57,6 +123,7 @@ public class Main {
                     if (loggedInUser != null) {
 
                         System.out.println("\nLogin Successful!");
+                        auditService.log(username, "LOGIN SUCCESS");
 
                         System.out.println("Welcome, "
                                 + loggedInUser.getFullName());
@@ -73,16 +140,21 @@ public class Main {
                             while (adminRunning) {
 
                                 System.out.println("\n===== ADMIN DASHBOARD =====");
+                                notificationService.showUnreadNotice(loggedInUser.getUsername());
                                 System.out.println("1. Manage Users");
                                 System.out.println("2. Manage Cases");
                                 System.out.println("3. Manage Investigators");
                                 System.out.println("4. Manage Suspects");
                                 System.out.println("5. Manage Evidence");
                                 System.out.println("6. Reports and Analytics");
-                                System.out.println("7. Logout");
+                                System.out.println("7. Manage Tasks");
+                                System.out.println("8. Manage Witnesses");
+                                System.out.println("9. Notifications");
+                                System.out.println("10. Change Password");
+                                System.out.println("11. Logout");
 
                                 System.out.print("Enter your choice: ");
-                                int adminChoice = Integer.parseInt(sc.nextLine());
+                                int adminChoice = InputHelper.readInt(sc);
 
                                 switch (adminChoice) {
 
@@ -102,10 +174,13 @@ public class Main {
                                             System.out.println("\n===== CASE MANAGEMENT =====");
                                             System.out.println("1. View All Cases");
                                             System.out.println("2. Assign Investigator");
-                                            System.out.println("3. Back to Admin Dashboard");
+                                            System.out.println("3. Set Case Priority");
+                                            System.out.println("4. Search and Filter Cases");
+                                            System.out.println("5. Case Notes");
+                                            System.out.println("6. Back to Admin Dashboard");
 
                                             System.out.print("Enter your choice: ");
-                                            int caseChoice = Integer.parseInt(sc.nextLine());
+                                            int caseChoice = InputHelper.readInt(sc);
 
                                             switch (caseChoice) {
 
@@ -136,6 +211,21 @@ public class Main {
 
                                                 case 3:
 
+                                                    AdminMenu.setPriority(sc, loggedInUser, caseService);
+                                                    break;
+
+                                                case 4:
+
+                                                    CommonMenu.searchMenu(sc, loggedInUser, searchService);
+                                                    break;
+
+                                                case 5:
+
+                                                    CommonMenu.notesMenu(sc, loggedInUser, noteService);
+                                                    break;
+
+                                                case 6:
+
                                                     caseMenuRunning = false;
                                                     break;
 
@@ -161,7 +251,7 @@ public class Main {
                                             System.out.println("3. Back to Admin Dashboard");
 
                                             System.out.print("Enter your choice: ");
-                                            int investigatorMenuChoice = Integer.parseInt(sc.nextLine());
+                                            int investigatorMenuChoice = InputHelper.readInt(sc);
 
                                             switch (investigatorMenuChoice) {
 
@@ -189,6 +279,8 @@ public class Main {
 
                                                     if (investigatorRegistered) {
                                                         System.out.println("\nInvestigator Registered Successfully!");
+                                                        auditService.log(loggedInUser.getUsername(),
+                                                                "INVESTIGATOR REGISTERED: " + newInvestigatorUsername);
                                                     } else {
                                                         System.out.println("\nInvestigator Registration Failed!");
                                                         System.out.println("Check username or password requirements.");
@@ -228,7 +320,7 @@ public class Main {
                                             System.out.println("5. Back to Admin Dashboard");
 
                                             System.out.print("Enter your choice: ");
-                                            int suspectChoice = Integer.parseInt(sc.nextLine());
+                                            int suspectChoice = InputHelper.readInt(sc);
 
                                             switch (suspectChoice) {
 
@@ -312,10 +404,11 @@ public class Main {
                                             System.out.println("1. Add Evidence");
                                             System.out.println("2. View All Evidence");
                                             System.out.println("3. View Evidence by Case");
-                                            System.out.println("4. Back to Admin Dashboard");
+                                            System.out.println("4. Chain of Custody");
+                                            System.out.println("5. Back to Admin Dashboard");
 
                                             System.out.print("Enter your choice: ");
-                                            int evidenceChoice = Integer.parseInt(sc.nextLine());
+                                            int evidenceChoice = InputHelper.readInt(sc);
 
                                             switch (evidenceChoice) {
 
@@ -356,6 +449,11 @@ public class Main {
 
                                                 case 4:
 
+                                                    CommonMenu.custodyMenu(sc, loggedInUser, custodyService);
+                                                    break;
+
+                                                case 5:
+
                                                     evidenceMenuRunning = false;
                                                     break;
 
@@ -379,10 +477,14 @@ public class Main {
                                             System.out.println("1. System Summary Report");
                                             System.out.println("2. Full Case Report");
                                             System.out.println("3. View Case Timeline");
-                                            System.out.println("4. Back to Admin Dashboard");
+                                            System.out.println("4. Analytics Report");
+                                            System.out.println("5. Audit Log");
+                                            System.out.println("6. Feedback Summary");
+                                            System.out.println("7. Export Data (CSV)");
+                                            System.out.println("8. Back to Admin Dashboard");
 
                                             System.out.print("Enter your choice: ");
-                                            int reportChoice = Integer.parseInt(sc.nextLine());
+                                            int reportChoice = InputHelper.readInt(sc);
 
                                             switch (reportChoice) {
 
@@ -415,6 +517,26 @@ public class Main {
 
                                                 case 4:
 
+                                                    analyticsService.generateAnalytics(loggedInUser);
+                                                    break;
+
+                                                case 5:
+
+                                                    auditService.viewAuditLog(loggedInUser);
+                                                    break;
+
+                                                case 6:
+
+                                                    feedbackService.viewAllFeedback(loggedInUser);
+                                                    break;
+
+                                                case 7:
+
+                                                    AdminMenu.exportMenu(sc, loggedInUser, exportService);
+                                                    break;
+
+                                                case 8:
+
                                                     reportMenuRunning = false;
                                                     break;
 
@@ -429,6 +551,27 @@ public class Main {
 
                                     case 7:
 
+                                        AdminMenu.taskMenu(sc, loggedInUser, taskService);
+                                        break;
+
+                                    case 8:
+
+                                        CommonMenu.witnessMenu(sc, loggedInUser, witnessService);
+                                        break;
+
+                                    case 9:
+
+                                        CommonMenu.notificationsMenu(sc, loggedInUser, notificationService);
+                                        break;
+
+                                    case 10:
+
+                                        CommonMenu.changePassword(sc, loggedInUser, authService);
+                                        break;
+
+                                    case 11:
+
+                                        auditService.log(loggedInUser.getUsername(), "LOGOUT");
                                         System.out.println("Admin logged out successfully.");
                                         adminRunning = false;
                                         break;
@@ -449,13 +592,17 @@ public class Main {
                             while (reporterRunning) {
 
                                 System.out.println("\n===== REPORTER DASHBOARD =====");
+                                notificationService.showUnreadNotice(loggedInUser.getUsername());
                                 System.out.println("1. Register New Complaint");
                                 System.out.println("2. View My Complaints");
                                 System.out.println("3. Track Complaint Status");
-                                System.out.println("4. Logout");
+                                System.out.println("4. Give Feedback");
+                                System.out.println("5. Notifications");
+                                System.out.println("6. Change Password");
+                                System.out.println("7. Logout");
 
                                 System.out.print("Enter your choice: ");
-                                int reporterChoice = Integer.parseInt(sc.nextLine());
+                                int reporterChoice = InputHelper.readInt(sc);
 
                                 switch (reporterChoice) {
 
@@ -498,6 +645,22 @@ public class Main {
 
                                     case 4:
 
+                                        ReporterMenu.giveFeedback(sc, loggedInUser, feedbackService);
+                                        break;
+
+                                    case 5:
+
+                                        CommonMenu.notificationsMenu(sc, loggedInUser, notificationService);
+                                        break;
+
+                                    case 6:
+
+                                        CommonMenu.changePassword(sc, loggedInUser, authService);
+                                        break;
+
+                                    case 7:
+
+                                        auditService.log(loggedInUser.getUsername(), "LOGOUT");
                                         System.out.println("Reporter logged out successfully.");
                                         reporterRunning = false;
                                         break;
@@ -518,15 +681,23 @@ public class Main {
                             while (investigatorRunning) {
 
                                 System.out.println("\n===== INVESTIGATOR DASHBOARD =====");
+                                notificationService.showUnreadNotice(loggedInUser.getUsername());
                                 System.out.println("1. View Assigned Cases");
                                 System.out.println("2. Update Case Status");
                                 System.out.println("3. Manage Suspects");
                                 System.out.println("4. Add Digital Evidence");
                                 System.out.println("5. View Investigation Timeline");
-                                System.out.println("6. Logout");
+                                System.out.println("6. Case Notes");
+                                System.out.println("7. Manage Witnesses");
+                                System.out.println("8. Search My Cases");
+                                System.out.println("9. My Tasks");
+                                System.out.println("10. Evidence Chain of Custody");
+                                System.out.println("11. Notifications");
+                                System.out.println("12. Change Password");
+                                System.out.println("13. Logout");
 
                                 System.out.print("Enter your choice: ");
-                                int investigatorChoice = Integer.parseInt(sc.nextLine());
+                                int investigatorChoice = InputHelper.readInt(sc);
 
                                 switch (investigatorChoice) {
 
@@ -565,7 +736,7 @@ public class Main {
                                             System.out.println("5. Back");
 
                                             System.out.print("Enter your choice: ");
-                                            int suspectChoice = Integer.parseInt(sc.nextLine());
+                                            int suspectChoice = InputHelper.readInt(sc);
 
                                             switch (suspectChoice) {
 
@@ -666,6 +837,42 @@ public class Main {
 
                                     case 6:
 
+                                        CommonMenu.notesMenu(sc, loggedInUser, noteService);
+                                        break;
+
+                                    case 7:
+
+                                        CommonMenu.witnessMenu(sc, loggedInUser, witnessService);
+                                        break;
+
+                                    case 8:
+
+                                        CommonMenu.searchMenu(sc, loggedInUser, searchService);
+                                        break;
+
+                                    case 9:
+
+                                        InvestigatorMenu.myTasksMenu(sc, loggedInUser, taskService);
+                                        break;
+
+                                    case 10:
+
+                                        CommonMenu.custodyMenu(sc, loggedInUser, custodyService);
+                                        break;
+
+                                    case 11:
+
+                                        CommonMenu.notificationsMenu(sc, loggedInUser, notificationService);
+                                        break;
+
+                                    case 12:
+
+                                        CommonMenu.changePassword(sc, loggedInUser, authService);
+                                        break;
+
+                                    case 13:
+
+                                        auditService.log(loggedInUser.getUsername(), "LOGOUT");
                                         System.out.println("Investigator logged out successfully.");
                                         investigatorRunning = false;
                                         break;
@@ -680,6 +887,7 @@ public class Main {
                     } else {
 
                         System.out.println("\nInvalid Username or Password!");
+                        auditService.log(username, "LOGIN FAILED");
                     }
 
                     break;
@@ -706,6 +914,7 @@ public class Main {
 
                     if (registered) {
                         System.out.println("\nRegistration Successful!");
+                        auditService.log(newUsername, "REPORTER REGISTERED");
                         System.out.println("You can now login.");
                     } else {
                         System.out.println("\nRegistration Failed!");
