@@ -1,6 +1,6 @@
 package model;
 
-public class Suspect {
+public class Suspect implements Exportable {
 
     private String suspectId;
     private String name;
@@ -42,6 +42,16 @@ public class Suspect {
         this.status = status;
     }
 
+    @Override
+    public String toCsvLine() {
+
+        return Exportable.clean(suspectId) + ","
+                + Exportable.clean(name) + ","
+                + Exportable.clean(description) + ","
+                + Exportable.clean(caseId) + ","
+                + Exportable.clean(status);
+    }
+
     public void displaySuspect() {
 
         System.out.println("----------------------------");
@@ -51,4 +61,4 @@ public class Suspect {
         System.out.println("Related Case ID: " + caseId);
         System.out.println("Status: " + status);
     }
-}
+}
