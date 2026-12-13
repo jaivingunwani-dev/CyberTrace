@@ -1,6 +1,10 @@
 package service;
 
+import db.SuspectDAO;
 import model.*;
+import util.IdHelper;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
 
 public class SuspectService {
@@ -11,6 +15,7 @@ public class SuspectService {
     private AccessControlService accessService;
     private CaseService caseService;
     private TimelineService timelineService;
+    private SuspectDAO suspectDao;
 
     // Constructor
     public SuspectService(CaseService caseService,
@@ -22,6 +27,37 @@ public class SuspectService {
         accessService = new AccessControlService();
         this.caseService = caseService;
         this.timelineService = timelineService;
+    }
+
+    // Connects the service to MySQL: loads the suspects saved earlier into the
+    // HashMap and continues the suspect IDs after the highest saved one.
+    public void useDatabase(SuspectDAO dao) throws SQLException {
+
+        ArrayList<Suspect> saved = dao.findAll();
+        int highest = 100;
+
+        for (Suspect s : saved) {
+            suspects.put(s.getSuspectId(), s);
+            highest = Math.max(highest, IdHelper.numberOf(s.getSuspectId()));
+        }
+
+        suspectCount = highest;
+        suspectDao = dao;
+    }
+
+    // HashMap is already updated, this copies the suspect into MySQL
+    private void saveToDatabase(Suspect s) {
+
+        if (suspectDao == null) {
+            return;
+        }
+
+        try {
+            suspectDao.save(s);
+        } catch (SQLException e) {
+            System.out.println("Warning: could not save suspect "
+                    + s.getSuspectId() + " to the database: " + e.getMessage());
+        }
     }
 
     // Add a new suspect
@@ -53,6 +89,7 @@ public class SuspectService {
         );
 
         suspects.put(suspectId, suspect);
+        saveToDatabase(suspect);
 
         timelineService.addEntry(caseId,
                 "Suspect " + suspectId + " (" + name + ") added",
@@ -133,6 +170,7 @@ public class SuspectService {
         }
 
         suspect.setStatus(newStatus.toUpperCase());
+        saveToDatabase(suspect);
 
         timelineService.addEntry(suspect.getCaseId(),
                 "Suspect " + suspectId + " status changed to "
@@ -140,6 +178,11 @@ public class SuspectService {
                 user.getUsername());
 
         System.out.println("Suspect status updated successfully!");
+    }
+
+    // Used by ExportService
+    public ArrayList<Suspect> getAllSuspects() {
+        return new ArrayList<>(suspects.values());
     }
 
     // Counting methods (used by ReportService)
@@ -159,4 +202,4 @@ public class SuspectService {
 
         return count;
     }
-}
+}
