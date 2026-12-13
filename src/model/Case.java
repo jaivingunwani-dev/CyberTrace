@@ -1,6 +1,6 @@
 package model;
 
-public class Case {
+public class Case implements Exportable {
 
     private String caseId;
     private String title;
@@ -10,6 +10,7 @@ public class Case {
 
     private String reporterUsername;
     private String investigatorUsername;
+    private String priority;
 
     public Case(String caseId, String title, String description,
                 String category, String reporterUsername) {
@@ -22,6 +23,7 @@ public class Case {
 
         this.status = "PENDING";
         this.investigatorUsername = "NOT ASSIGNED";
+        this.priority = "MEDIUM";
     }
 
     public String getCaseId() {
@@ -59,4 +61,25 @@ public class Case {
     public void setInvestigatorUsername(String investigatorUsername) {
         this.investigatorUsername = investigatorUsername;
     }
-}
+
+    public String getPriority() {
+        return priority;
+    }
+
+    public void setPriority(String priority) {
+        this.priority = priority;
+    }
+
+    @Override
+    public String toCsvLine() {
+
+        return Exportable.clean(caseId) + ","
+                + Exportable.clean(title) + ","
+                + Exportable.clean(description) + ","
+                + Exportable.clean(category) + ","
+                + Exportable.clean(status) + ","
+                + Exportable.clean(priority) + ","
+                + Exportable.clean(reporterUsername) + ","
+                + Exportable.clean(investigatorUsername);
+    }
+}
